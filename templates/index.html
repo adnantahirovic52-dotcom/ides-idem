@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="bs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ideš? idem.</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: #070b14 radial-gradient(circle at 15% 0%, #1d2b53 0%, #090e1c 52%, #050811 100%);
+      color: #f8fafc; font-family: system-ui, -apple-system, Arial, sans-serif;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px) scale(.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes popScore {
+      0% { transform: scale(.88); background: rgba(250,204,21,.22); }
+      100% { transform: scale(1); background: transparent; }
+    }
+    .anim-enter { animation: fadeSlideUp .38s cubic-bezier(.2,.8,.2,1) both; }
+
+    .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 16px 18px 38px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .logo-box { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      background: #facc15; color: #090d16; font-weight: 900; font-size: 24px;
+      padding: 6px 14px; border-radius: 10px; border: 3px solid #090d16;
+      box-shadow: 0 4px 0 #090d16; cursor: pointer; user-select: none; transition: transform .15s ease;
+    }
+    .logo:hover { transform: translateY(-2px) rotate(-1deg); }
+    .route-meta { font-size: 13px; color: #cbd5e1; }
+    .hud { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { background: #111827; border: 1px solid #334155; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; }
+    .pill strong { color: #facc15; }
+
+    .start-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: stretch; margin-top: 8px; }
+    @media (max-width: 900px) { .start-grid { grid-template-columns: 1fr; } }
+    .start-card, .mp-arena {
+      border-radius: 22px; padding: 28px 24px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 18px 45px rgba(0,0,0,.45);
+    }
+    .start-card { background: linear-gradient(160deg, rgba(15,23,42,.96), rgba(17,24,39,.92)); border: 2px solid #334155; }
+    .mp-arena { background: linear-gradient(145deg, rgba(30,27,75,.92), rgba(15,23,42,.95)); border: 2px solid #6366f1; justify-content: space-between; }
+
+    input, select {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 15px; outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    input.err-input {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 3px rgba(239,68,68,.28);
+    }
+    .btn-go { padding: 13px 18px; border-radius: 12px; border: 0; background: linear-gradient(135deg, #22c55e, #16a34a); color: #052e16; font-weight: 900; font-size: 15px; cursor: pointer; min-width: 105px; }
+    .btn-go:disabled { opacity: .65; cursor: not-allowed; }
+    .btn-skip { padding: 13px 14px; border-radius: 12px; border: 1px solid #64748b; background: #1e293b; color: #e2e8f0; font-weight: 800; font-size: 14px; cursor: pointer; }
+    .btn-skip:hover { background: #334155; }
+    .btn-skip:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-neon { padding: 12px 16px; border-radius: 12px; border: 0; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; }
+    .btn-sec { padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-weight: 800; cursor: pointer; }
+    .btn-kick { padding: 4px 9px; border-radius: 8px; border: 0; background: #ef4444; color: #fff; font-weight: 800; font-size: 11px; cursor: pointer; margin-left: 6px; }
+
+    .url-box { display: flex; gap: 8px; align-items: center; background: #090d16; border: 1px solid #475569; border-radius: 12px; padding: 8px 10px; }
+    .url-box input { border: 0; background: transparent; padding: 4px 6px; font-size: 13px; color: #fde047; }
+    .players-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 36px; }
+    .player-tag { display: inline-flex; align-items: center; background: rgba(250,204,21,.14); border: 1px solid #facc15; color: #fef08a; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+
+    .map-card { position: relative; background: #0f172a; border: 2px solid #334155; border-radius: 18px; overflow: hidden; height: 430px; }
+    #map { width: 100%; height: 100%; }
+    .map-badge-tl {
+      position: absolute; top: 12px; left: 58px; z-index: 500;
+      background: rgba(15,23,42,.92); border: 1px solid #475569; border-radius: 10px; padding: 8px 12px; font-size: 12px;
+    }
+    .map-toast {
+      position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 500;
+      background: rgba(9,13,22,.95); border: 2px solid #facc15; border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 800;
+      white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis;
+    }
+    .map-toast.err-toast { border-color: #ef4444; color: #fca5a5; }
+    .mover-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 32px; transform: translate(-16px, -16px);
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,.7));
+    }
+
+    .grid-bottom { display: grid; grid-template-columns: 1.35fr .65fr; gap: 14px; }
+    @media (max-width: 820px) { .grid-bottom { grid-template-columns: 1fr; } }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 18px; }
+    .tema { display: inline-block; background: #1e293b; color: #38bdf8; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .pitanje { font-size: 21px; font-weight: 800; margin: 10px 0 4px; }
+    .opis { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row > input { flex: 1; min-width: 190px; }
+    .timer-box { min-width: 84px; text-align: center; padding: 11px 12px; border-radius: 12px; background: #111827; border: 2px solid #38bdf8; font-weight: 900; font-size: 15px; }
+    .timer-box.low { border-color: #ef4444; color: #fca5a5; }
+    .suggest {
+      margin-top: 10px; padding: 10px 13px; border-radius: 12px;
+      background: #172554; border: 1px solid #3b82f6; display: none; font-size: 13px;
+    }
+    .suggest button {
+      margin-left: 8px; padding: 5px 12px; border-radius: 8px; border: 0;
+      background: #22c55e; color: #052e16; font-weight: 800; cursor: pointer;
+    }
+    .log { max-height: 205px; overflow-y: auto; font-size: 14px; }
+    .log div { padding: 8px 10px; border-bottom: 1px solid #1e293b; border-radius: 8px; animation: popScore .35s ease; }
+
+    body.end-mode { background: radial-gradient(circle at 20% 20%, #311042 0%, #090514 55%, #04020a 100%) !important; }
+    .end-wrap { display: none; max-width: 960px; margin: 36px auto; padding: 20px; grid-template-columns: 1.2fr .8fr; gap: 20px; align-items: center; }
+    .score-orb { background: rgba(15,23,42,.9); border: 3px solid #facc15; border-radius: 28px; padding: 40px 24px; text-align: center; }
+    .score-num { font-size: 64px; font-weight: 900; color: #facc15; }
+    .rarity-panel { background: rgba(15,23,42,.9); border: 1px solid #475569; border-radius: 22px; padding: 22px; }
+    .rarity-panel ul { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 10px; }
+    .rarity-panel li { display: flex; justify-content: space-between; background: #1e293b; padding: 10px 14px; border-radius: 12px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="logo-box">
+        <div class="logo" id="logo-home">ideš? idem.</div>
+        <div class="route-meta">Ruta • <strong id="km">0</strong> km • <span id="dionica">Tuzla → Doboj</span></div>
+      </div>
+      <div class="hud" id="hud-game" style="display:none;">
+        <div class="pill">Runda: <strong id="q-counter">1 / 10</strong></div>
+        <div class="pill">Poeni: <strong id="poeni">0</strong></div>
+        <div class="pill" id="v-pill">🚶 Pješke</div>
+      </div>
+    </div>
+
+    <div class="start-grid anim-enter" id="start-screen">
+      <div class="start-card">
+        <h1 style="margin:0;font-size:30px;">Spreman za put?</h1>
+        <input id="nick" type="text" placeholder="Upiši svoj nick..." maxlength="20" />
+        <select id="tezina">
+          <option value="lako">Težina: Lako</option>
+          <option value="srednje" selected>Težina: Srednje</option>
+          <option value="teško">Težina: Teško</option>
+        </select>
+        <button class="btn-go" id="btn-solo" type="button">Kreni solo (10 pitanja)</button>
+      </div>
+
+      <div class="mp-arena">
+        <div>
+          <h2 style="margin:0 0 6px;font-size:26px;">Soba za društvo</h2>
+          <div style="color:#cbd5e1;font-size:14px;">Napravi sobu, podijeli link i igrajte na smjenu.</div>
+        </div>
+        <div id="join-inline" style="display:none;flex-direction:column;gap:8px;">
+          <input id="join-nick" type="text" placeholder="Upiši nick tek kad ulaziš..." maxlength="20" />
+          <button class="btn-neon" id="btn-join-confirm" type="button">Uđi u sobu</button>
+        </div>
+        <div class="url-box" id="url-box" style="display:none;">
+          <input id="room-url" type="text" readonly />
+          <button class="btn-sec" id="btn-copy-link" type="button">Copy link</button>
+        </div>
+        <div class="players-list" id="players-list"></div>
+        <div class="row">
+          <button class="btn-neon" id="btn-create-room" type="button" style="flex:1;">Napravi sobu</button>
+          <button class="btn-go" id="btn-start-mp" type="button" style="flex:1;display:none;" disabled>Pokreni meč</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="game-screen" class="anim-enter" style="display:none;flex-direction:column;gap:14px;">
+      <div class="map-card">
+        <div id="map"></div>
+        <div class="map-badge-tl"><strong id="hud-grad">Tuzla</strong> <span style="color:#94a3b8" id="hud-sub">0 km</span></div>
+        <div class="map-toast" id="toast">🚶 Spreman</div>
+      </div>
+
+      <div class="grid-bottom">
+        <div class="card">
+          <span class="tema" id="tema">Kviz</span>
+          <div class="pitanje" id="pitanje">Učitavam...</div>
+          <div class="opis" id="opis"></div>
+          <div class="row">
+            <input id="odgovor" type="text" placeholder="Upiši odgovor..." autocomplete="off" />
+            <button class="btn-go" id="btn" type="button">Pošalji</button>
+            <button class="btn-skip" id="btn-skip" type="button">Preskoči</button>
+            <div class="timer-box" id="timer-box">⏱ <span id="timer">30</span>s</div>
+          </div>
+          <div class="suggest" id="suggest">
+            Jeste li mislili na: <strong id="suggest-text"></strong>?
+            <button type="button" id="suggest-btn">Da, pošalji to</button>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-size:12px;color:#94a3b8;font-weight:700;margin-bottom:6px;">POENI</div>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="end-wrap anim-enter" id="end-screen">
+      <div class="score-orb">
+        <div style="font-size:13px;color:#94a3b8;font-weight:800;">UKUPNI POENI</div>
+        <div class="score-num" id="end-score">0</div>
+        <div id="end-players" style="margin-top:14px;"></div>
+        <button class="btn-go" id="btn-replay-all" type="button" style="margin-top:20px;">Igraj ponovo</button>
+      </div>
+      <div class="rarity-panel">
+        <div style="font-weight:900;">Rijetkost odgovora</div>
+        <ul>
+          <li><span>🚶 Vrlo čest</span><strong id="cnt-vrlo_cest">0</strong></li>
+          <li><span>🚲 Srednje</span><strong id="cnt-srednje">0</strong></li>
+          <li><span>🚗 Rijedak</span><strong id="cnt-rijedak">0</strong></li>
+          <li><span>✈️ Vrlo rijedak</span><strong id="cnt-vrlo_rijedak">0</strong></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const TIMER_MAX = 30;
+    const stanice = {{ stanice|tojson }};
+    const SOLO_MAX = {{ ukupno_pitanja_solo }};
+    const MP_MAX = {{ pitanja_po_igracu_mp }};
+    const coords = stanice.map(s => [s.lat, s.lon]);
+
+    let map = null, marker = null, doneLine = null, arcLine = null, mapReady = false;
+    let mode = "solo", nick = "Igrač", tezina = "srednje", roomId = null, playerId = null, hostId = null, pollTimer = null;
+    let qCount = 0, ukupnoKm = 0, poeni = 0, trenutnoPitanje = "", prethodna = [], busy = false;
+    let timerInterval = null, timeLeft = TIMER_MAX, questionToken = 0;
+    let rarityCounts = { vrlo_cest: 0, srednje: 0, rijedak: 0, vrlo_rijedak: 0 };
+
+    const elTema = document.getElementById("tema");
+    const elPitanje = document.getElementById("pitanje");
+    const elOpis = document.getElementById("opis");
+    const elOdgovor = document.getElementById("odgovor");
+    const elBtn = document.getElementById("btn");
+    const elSkip = document.getElementById("btn-skip");
+    const elSuggest = document.getElementById("suggest");
+    const elSuggestText = document.getElementById("suggest-text");
+    const elSuggestBtn = document.getElementById("suggest-btn");
+    const elToast = document.getElementById("toast");
+    const elLog = document.getElementById("log");
+
+    function setToast(text, isErr = false) {
+      elToast.textContent = text;
+      elToast.classList.toggle("err-toast", isErr);
+    }
+
+    function setBtnState(loading, label = "Pošalji") {
+      elBtn.disabled = loading;
+      elSkip.disabled = loading;
+      elBtn.textContent = loading ? "..." : label;
+    }
+
+    function iconHtml(ik) {
+      return `<div class="mover-icon">${ik || "🚶"}</div>`;
+    }
+
+    function initMap() {
+      if (mapReady || !window.L) return;
+      map = L.map("map", { zoomControl: true }).setView(coords[0], 9);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.polyline(coords, { color: "#475569", weight: 4, dashArray: "6 6" }).addTo(map);
+      stanice.forEach(s => {
+        L.circleMarker([s.lat, s.lon], { radius: 5, color: "#facc15", fillColor: "#0f172a", fillOpacity: 1, weight: 2 })
+          .bindTooltip(`${s.grad} (${s.km} km)`)
+          .addTo(map);
+      });
+      doneLine = L.polyline([coords[0]], { color: "#22c55e", weight: 6 }).addTo(map);
+      marker = L.marker(coords[0], { icon: L.divIcon({ html: iconHtml("🚶"), className: "", iconSize: [32, 32] }) }).addTo(map);
+      mapReady = true;
+    }
+
+    function pozicijaZaKm(km) {
+      km = Math.max(0, km);
+      for (let i = 0; i < stanice.length - 1; i++) {
+        const a = stanice[i], b = stanice[i + 1];
+        if (km >= a.km && km <= b.km) {
+          const r = (km - a.km) / Math.max(1, b.km - a.km);
+          return [a.lat + (b.lat - a.lat) * r, a.lon + (b.lon - a.lon) * r];
+        }
+      }
+      const z = stanice[stanice.length - 1];
+      const extra = (km - z.km) * 0.002;
+      return [z.lat + extra, z.lon + extra];
+    }
+
+    function buildArc(a, b, steps = 28) {
+      const pts = [];
+      const midLat = (a[0] + b[0]) / 2;
+      const midLon = (a[1] + b[1]) / 2;
+      const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const lift = Math.min(2.4, Math.max(0.35, dist * 0.35));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const lat = (1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * (midLat + lift) + t * t * b[0];
+        const lon = (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * midLon + t * t * b[1];
+        pts.push([lat, lon]);
+      }
+      return pts;
+    }
+
+    function animirajKretanje(stariKm, noviKm, data) {
+      return new Promise(resolve => {
+        if (!mapReady || !marker || noviKm <= stariKm) return resolve();
+
+        const startPt = pozicijaZaKm(stariKm);
+        const endPt = [data.lat, data.lon];
+        const isAvion = data.brzina === "turbo";
+        const duration = isAvion ? 2400 : data.brzina === "fast" ? 2600 : data.brzina === "medium" ? 3200 : 4200;
+
+        marker.setIcon(L.divIcon({ html: iconHtml(data.ikona), className: "", iconSize: [32, 32] }));
+        if (arcLine) { map.removeLayer(arcLine); arcLine = null; }
+
+        const gradovi = Array.isArray(data.prolazni_gradovi) ? data.prolazni_gradovi : [];
+        const arcPts = isAvion ? buildArc(startPt, endPt, 32) : null;
+        if (arcPts) {
+          arcLine = L.polyline(arcPts, { color: "#38bdf8", weight: 3, dashArray: "6 6" }).addTo(map);
+        }
+
+        const startTime = performance.now();
+        function frame(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          let curPt;
+          if (arcPts) {
+            const idx = Math.min(arcPts.length - 1, Math.floor(t * (arcPts.length - 1)));
+            curPt = arcPts[idx];
+          } else {
+            curPt = [startPt[0] + (endPt[0] - startPt[0]) * t, startPt[1] + (endPt[1] - startPt[1]) * t];
+            const prevCoords = doneLine.getLatLngs().map(p => [p.lat, p.lng]);
+            prevCoords.push(curPt);
+            doneLine.setLatLngs(prevCoords);
+          }
+          marker.setLatLng(curPt);
+
+          if (gradovi.length > 0) {
+            const reached = Math.max(1, Math.min(gradovi.length, Math.ceil(t * gradovi.length)));
+            const shown = gradovi.slice(0, reached).map(g => g.grad).join(" → ");
+            setToast(`${data.ikona} ${data.prevoz}: ${shown} (${data.poruka})`);
+          } else {
+            setToast(`${data.ikona} ${data.prevoz}: ${data.dionica} (${data.poruka})`);
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            if (!arcPts) {
+              const base = doneLine.getLatLngs().map(p => [p.lat, p.lng]);
+              base.push(endPt);
+              doneLine.setLatLngs(base);
+            }
+            map.panTo(endPt, { animate: true });
+            resolve();
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    function stopTimer() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    }
+
+    function resumeTimer() {
+      if (timerInterval) return;
+      const tEl = document.getElementById("timer");
+      const box = document.getElementById("timer-box");
+      tEl.textContent = Math.max(0, timeLeft);
+      if (timeLeft <= 7) box.classList.add("low");
+      timerInterval = setInterval(() => {
+        timeLeft -= 1;
+        tEl.textContent = Math.max(0, timeLeft);
+        if (timeLeft <= 7) box.classList.add("low");
+        if (timeLeft <= 0) {
+          stopTimer();
+          if (!busy) posaljiOdgovor({ timeout: true, skip: false });
+        }
+      }, 1000);
+    }
+
+    function startTimer() {
+      stopTimer();
+      timeLeft = TIMER_MAX;
+      document.getElementById("timer-box").classList.remove("low");
+      resumeTimer();
+    }
+
+    function addLog(html) {
+      const div = document.createElement("div");
+      div.innerHTML = html;
+      elLog.prepend(div);
+    }
+
+    function updateHud(dionicaText = null) {
+      document.getElementById("km").textContent = ukupnoKm;
+      document.getElementById("poeni").textContent = poeni;
+      document.getElementById("hud-sub").textContent = `${ukupnoKm} km`;
+      const parts = (dionicaText || document.getElementById("dionica").textContent || "Tuzla → Doboj").split("→");
+      document.getElementById("hud-grad").textContent = (parts[0] || "Tuzla").trim();
+      if (dionicaText) document.getElementById("dionica").textContent = dionicaText;
+    }
+
+    async function ucitajSoloPitanje() {
+      const token = ++questionToken;
+      qCount += 1;
+      document.getElementById("q-counter").textContent = `${Math.min(qCount, SOLO_MAX)} / ${SOLO_MAX}`;
+      elTema.textContent = "Učitavam...";
+      elPitanje.textContent = "Pripremam pitanje...";
+      elOpis.textContent = "";
+      elOdgovor.value = "";
+      elOdgovor.classList.remove("err-input");
+      elSuggest.style.display = "none";
+      setBtnState(true, "Pošalji");
+
+      try {
+        const res = await fetch("/api/novo_pitanje", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tezina, prethodna }),
+        });
+        const data = await res.json();
+        if (token !== questionToken) return;
+        if (!res.ok || !data.ok) {
+          elPitanje.textContent = data.poruka || "Greška pri učitavanju pitanja.";
+          return;
+        }
+        trenutnoPitanje = data.pitanje;
+        prethodna.push(data.pitanje);
+        elTema.textContent = data.tema || "Kviz";
+        elPitanje.textContent = data.pitanje;
+        elOpis.textContent = data.opis || "";
+        elOdgovor.focus();
+        startTimer();
+      } catch (e) {
+        elPitanje.textContent = "Mrežna greška pri učitavanju pitanja.";
+      } finally {
+        if (token === questionToken) setBtnState(false, "Pošalji");
+      }
+    }
+
+    function prikaziKrajSolo() {
+      stopTimer();
+      document.body.classList.add("end-mode");
+      document.getElementById("game-screen").style.display = "none";
+      document.getElementById("end-screen").style.display = "grid";
+      document.getElementById("end-score").textContent = poeni;
+      document.getElementById("end-players").innerHTML = `<div class="player-tag">${nick}: ${poeni} poena (${ukupnoKm} km)</div>`;
+      document.getElementById("cnt-vrlo_cest").textContent = rarityCounts.vrlo_cest;
+      document.getElementById("cnt-srednje").textContent = rarityCounts.srednje;
+      document.getElementById("cnt-rijedak").textContent = rarityCounts.rijedak;
+      document.getElementById("cnt-vrlo_rijedak").textContent = rarityCounts.vrlo_rijedak;
+    }
+
+    async function posaljiOdgovor({ timeout = false, skip = false } = {}) {
+      if (busy) return;
+      const odgovor = elOdgovor.value.trim();
+      if (!timeout && !skip && !odgovor) {
+        elOdgovor.classList.add("err-input");
+        setToast("Upiši odgovor ili klikni Preskoči.", true);
+        return;
+      }
+
+      busy = true;
+      stopTimer();
+      setBtnState(true, "Pošalji");
+      elOdgovor.classList.remove("err-input");
+      elSuggest.style.display = "none";
+
+      try {
+        if (mode === "solo") {
+          const res = await fetch("/api/provjeri", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              nick, pitanje: trenutnoPitanje, odgovor, tezina,
+              timeout, skip, ukupno_km: ukupnoKm, poeni,
+            }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            elOdgovor.classList.add("err-input");
+            const msg = data.poruka || "Pogrešan odgovor (0 poena)";
+            setToast(`${data.ikona || "🛑"} ${msg}`, true);
+
+            if (data.prijedlog) {
+              elSuggestText.textContent = data.prijedlog;
+              elSuggestBtn.dataset.val = data.prijedlog;
+              elSuggest.style.display = "block";
+            }
+
+            if (skip || timeout) {
+              addLog(`<div>${data.ikona || "🛑"} <strong>${skip ? "Preskočeno" : "(isteklo)"}</strong> — 0 poena</div>`);
+              if (qCount >= SOLO_MAX) setTimeout(prikaziKrajSolo, 800);
+              else setTimeout(ucitajSoloPitanje, 800);
+            } else {
+              addLog(`<div>🛑 <strong>${odgovor}</strong> — ${msg}</div>`);
+              resumeTimer();
+            }
+            return;
+          }
+
+          const stariKm = ukupnoKm;
+          ukupnoKm = data.ukupno_km;
+          poeni = data.poeni;
+          if (rarityCounts[data.rijetkost] !== undefined) rarityCounts[data.rijetkost] += 1;
+          document.getElementById("v-pill").textContent = `${data.ikona} ${data.prevoz}`;
+          updateHud(data.dionica);
+          addLog(`<div>${data.ikona} <strong>${odgovor}</strong> — ${data.prevoz} (+${data.km} km, ${data.poruka})</div>`);
+
+          await animirajKretanje(stariKm, ukupnoKm, data);
+
+          if (qCount >= SOLO_MAX) {
+            prikaziKrajSolo();
+          } else {
+            await ucitajSoloPitanje();
+          }
+        } else {
+          const res = await fetch(`/api/soba/${roomId}/potez`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ player_id: playerId, odgovor, timeout, skip }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            elOdgovor.classList.add("err-input");
+            setToast(data.poruka || "Greška na potezu.", true);
+            return;
+          }
+          const r = data.rezultat;
+          if (!r.ok) {
+            elOdgovor.classList.add("err-input");
+            setToast(`${r.ikona || "🛑"} ${r.poruka}`, true);
+            if (r.prijedlog) {
+              elSuggestText.textContent = r.prijedlog;
+              elSuggestBtn.dataset.val = r.prijedlog;
+              elSuggest.style.display = "block";
+            }
+            addLog(`<div>${r.ikona || "🛑"} <strong>${skip ? "Preskočeno" : (odgovor || "(isteklo)")}</strong> — ${r.poruka}</div>`);
+            if (!skip && !timeout) resumeTimer();
+          } else {
+            const stariKm = ukupnoKm;
+            ukupnoKm = r.ukupno_km;
+            poeni = r.poeni;
+            updateHud(r.dionica);
+            addLog(`<div>${r.ikona} <strong>${odgovor}</strong> — ${r.prevoz} (${r.poruka})</div>`);
+            await animirajKretanje(stariKm, ukupnoKm, r);
+          }
+          renderSoba(data.soba);
+        }
+      } catch (e) {
+        console.error(e);
+        elOdgovor.classList.add("err-input");
+        setToast("Greška u komunikaciji sa serverom.", true);
+        resumeTimer();
+      } finally {
+        busy = false;
+        setBtnState(false, "Pošalji");
+      }
+    }
+
+    function renderSoba(soba) {
+      hostId = soba.host_id;
+      const list = document.getElementById("players-list");
+      list.innerHTML = "";
+      soba.igraci.forEach(g => {
+        const tag = document.createElement("div");
+        tag.className = "player-tag";
+        tag.textContent = `${g.nick} • ${g.poeni}p`;
+        if (playerId === hostId && g.id !== hostId) {
+          const btn = document.createElement("button");
+          btn.className = "btn-kick";
+          btn.textContent = "X";
+          btn.onclick = async () => {
+            await fetch(`/api/soba/${roomId}/kick`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ host_id: hostId, target_id: g.id }),
+            });
+          };
+          tag.appendChild(btn);
+        }
+        list.appendChild(tag);
+      });
+
+      const startBtn = document.getElementById("btn-start-mp");
+      if (playerId === hostId) {
+        startBtn.style.display = "block";
+        startBtn.disabled = soba.igraci.length < 2;
+      }
+
+      if (soba.status === "playing") {
+        document.getElementById("start-screen").style.display = "none";
+        document.getElementById("game-screen").style.display = "flex";
+        document.getElementById("hud-game").style.display = "flex";
+        initMap();
+        setTimeout(() => map && map.invalidateSize(), 120);
+
+        const aktivni = soba.igraci[soba.turn_idx % soba.igraci.length];
+        const q = soba.trenutno_pitanje || {};
+        elTema.textContent = q.tema || "Kviz";
+        elPitanje.textContent = q.pitanje || "";
+        elOpis.textContent = `${q.opis || ""} • Na potezu: ${aktivni.nick}`;
+        const mojRed = aktivni.id === playerId;
+        elOdgovor.disabled = !mojRed;
+        elBtn.disabled = !mojRed;
+        elSkip.disabled = !mojRed;
+        if (mojRed && !timerInterval) resumeTimer();
+      } else if (soba.status === "finished") {
+        stopTimer();
+        clearInterval(pollTimer);
+        document.body.classList.add("end-mode");
+        document.getElementById("game-screen").style.display = "none";
+        document.getElementById("end-screen").style.display = "grid";
+        const sorted = [...soba.igraci].sort((a, b) => b.poeni - a.poeni);
+        document.getElementById("end-score").textContent = sorted[0]?.poeni || 0;
+        document.getElementById("end-players").innerHTML = sorted
+          .map((g, i) => `<div class="player-tag">#${i + 1} ${g.nick}: ${g.poeni}p (${g.km} km)</div>`)
+          .join(" ");
+      }
+    }
+
+    document.getElementById("btn-solo").onclick = () => {
+      nick = (document.getElementById("nick").value || "Igrač").trim();
+      tezina = document.getElementById("tezina").value;
+      mode = "solo";
+      qCount = 0; ukupnoKm = 0; poeni = 0; prethodna = [];
+      rarityCounts = { vrlo_cest: 0, srednje: 0, rijedak: 0, vrlo_rijedak: 0 };
+      elLog.innerHTML = "";
+      document.body.classList.remove("end-mode");
+      document.getElementById("start-screen").style.display = "none";
+      document.getElementById("end-screen").style.display = "none";
+      document.getElementById("game-screen").style.display = "flex";
+      document.getElementById("hud-game").style.display = "flex";
+      updateHud("Tuzla → Doboj");
+      initMap();
+      setTimeout(() => map && map.invalidateSize(), 120);
+      ucitajSoloPitanje();
+    };
+
+    document.getElementById("btn").onclick = () => posaljiOdgovor({ timeout: false, skip: false });
+    elSkip.onclick = () => posaljiOdgovor({ timeout: false, skip: true });
+    elOdgovor.addEventListener("keydown", e => { if (e.key === "Enter") posaljiOdgovor({ timeout: false, skip: false }); });
+    elSuggestBtn.onclick = () => {
+      const val = elSuggestBtn.dataset.val || elSuggestText.textContent;
+      elOdgovor.value = val;
+      elSuggest.style.display = "none";
+      posaljiOdgovor({ timeout: false, skip: false });
+    };
+
+    document.getElementById("btn-create-room").onclick = async () => {
+      nick = (document.getElementById("nick").value || "Host").trim();
+      tezina = document.getElementById("tezina").value;
+      mode = "mp";
+      const res = await fetch("/api/soba/kreiraj", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nick, tezina }),
+      });
+      const data = await res.json();
+      if (!data.ok) return;
+      roomId = data.room_id;
+      playerId = data.player_id;
+      const url = `${window.location.origin}/?room=${roomId}`;
+      document.getElementById("room-url").value = url;
+      document.getElementById("url-box").style.display = "flex";
+      renderSoba(data.soba);
+      pollTimer = setInterval(async () => {
+        const r = await fetch(`/api/soba/${roomId}`);
+        const d = await r.json();
+        if (d.ok) renderSoba(d.soba);
+      }, 1800);
+    };
+
+    document.getElementById("btn-copy-link").onclick = () => {
+      const inp = document.getElementById("room-url");
+      inp.select();
+      navigator.clipboard?.writeText(inp.value);
+    };
+
+    document.getElementById("btn-start-mp").onclick = async () => {
+      const res = await fetch(`/api/soba/${roomId}/start`, { method: "POST" });
+      const data = await res.json();
+      if (data.ok) renderSoba(data.soba);
+    };
+
+    const urlRoom = new URLSearchParams(window.location.search).get("room");
+    if (urlRoom) {
+      roomId = urlRoom;
+      mode = "mp";
+      document.getElementById("join-inline").style.display = "flex";
+      document.getElementById("btn-join-confirm").onclick = async () => {
+        const jNick = (document.getElementById("join-nick").value || "Igrač").trim();
+        const res = await fetch("/api/soba/pridruzi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ room_id: roomId, nick: jNick }),
+        });
+        const data = await res.json();
+        if (!data.ok) { setToast(data.poruka || "Greška pri ulasku.", true); return; }
+        playerId = data.player_id;
+        document.getElementById("join-inline").style.display = "none";
+        renderSoba(data.soba);
+        pollTimer = setInterval(async () => {
+          const r = await fetch(`/api/soba/${roomId}`);
+          const d = await r.json();
+          if (d.ok) renderSoba(d.soba);
+        }, 1800);
+      };
+    }
+
+    document.getElementById("btn-replay-all").onclick = () => {
+      stopTimer();
+      clearInterval(pollTimer);
+      document.body.classList.remove("end-mode");
+      document.getElementById("end-screen").style.display = "none";
+      document.getElementById("hud-game").style.display = "none";
+      document.getElementById("start-screen").style.display = "grid";
+    };
+
+    document.getElementById("logo-home").onclick = () => document.getElementById("btn-replay-all").click();
+  </script>
+</body>
+</html>
